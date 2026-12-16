@@ -917,6 +917,7 @@ QmCC" alt="ACA"></div>
     <button class="close" id="modalClose" aria-label="Cerrar">&times;</button>
     <h2 id="pTitulo"></h2>
     <div class="meta" id="pMeta"></div>
+    <div class="meta" id="pComp"></div>
     <div class="rangos" id="rangos"></div>
     <div id="chart"></div>
     <div class="stats" id="stats"></div>
@@ -1369,12 +1370,35 @@ document.getElementById('btnPrint').onclick = async () => {
   }
 };
 
+// Qué se compra con cada ítem, para aclarar la unidad en el cuadro del gráfico.
+// Ternero y Recriado están en $/kg (no por cabeza); Vaquillona es valor por cabeza.
+const COMPRA = {
+  14:'1 kg de ternero', 17:'1 kg de recriado', 33:'1 vaquillona preñada',
+  92:'1 tonelada de maíz', 93:'1 tonelada de soja', 94:'1 tonelada de trigo', 95:'1 tonelada de girasol', 122:'1 litro de leche',
+  103:'1 tonelada de urea', 104:'1 tonelada de fosfato diamónico',
+  110:'1 hectárea de siembra directa', 111:'1 hectárea de pulverización', 106:'1 salario mensual de peón general', 108:'1 litro de gasoil',
+  1000:'1 hectárea de pastura', 1001:'1 hectárea de verdeo',
+  112:'1000 metros de alambre', 113:'1 poste de quebracho', 118:'1 camioneta 4x4',
+  119:'1 hectárea de tierra de cría', 121:'1 hectárea de tierra de invernada', 120:'1 hectárea de tierra maicera',
+  146:'1 m² de inmueble', 144:'1 m² de construcción'
+};
+const MES_LARGO = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+function unidadCorta(it, den){ return den.inv ? (it[4]||'unidades') : 'kg ' + den.n.split(' ')[0].toLowerCase(); }
+function unidadLarga(it, den){
+  if(den.inv){ const u=it[4]||'unidades'; return `${u.charAt(0).toUpperCase()+u.slice(1)} de ${it[1].toLowerCase()} ${den.txt.split(' necesarios ')[1]}`; }
+  return `${den.txt.split(' necesarios')[0].replace(/^kg/,'Kg')} para comprar ${COMPRA[it[0]] || it[2]+' de '+it[1].toLowerCase()}`;
+}
+
 const RANGOS=[['5','5 años'],['10','10 años'],['20','20 años'],['all','Todo']];
 function abrirModal(key){
   const r = window._filas[key]; if(!r) return;
   document.getElementById('pTitulo').textContent = r.it[1] + ' · ' + r.it[2];
   const den = DENS.find(d=>d.id===st.den);
-  document.getElementById('pMeta').textContent = `Serie mensual en ${den.n}`;
+  document.getElementById('pMeta').textContent = unidadLarga(r.it, den);
+  const uni = unidadCorta(r.it, den);
+  document.getElementById('pComp').textContent = st.modo==='mismo'
+    ? `La línea muestra todos los meses. Promedio, mín. y máx.: solo meses de ${MES_LARGO[+M[st.sel].split('-')[1]-1]}.`
+    : 'Promedio, mín. y máx.: todos los meses del período.';
   document.getElementById('rangos').innerHTML = RANGOS.map(([v,t])=>`<button data-r="${v}" class="${st.rango===v?'on':''}">${t}</button>`).join('');
   document.querySelectorAll('#rangos button').forEach(b=>b.onclick=()=>{st.rango=b.dataset.r; abrirModal(key);});
   const anios = st.rango==='all' ? 100 : +st.rango;
@@ -1382,7 +1406,7 @@ function abrirModal(key){
   const ventanaComp = st.modo==='mismo' ? statsVentana(r.serie, anios) : null;
   dibujar(r, ventanaComp, q, anios);
   const keyFor = v => (v==null||q.avg==null) ? '' : estado(Math.round((v/q.avg-1)*100)/100).k;
-  const tiles = [['Actual',fmt(q.cur)],['Promedio',fmt(q.avg)]];
+  const tiles = [['Actual',fmt(q.cur),q.cur==null?'':uni],['Promedio',fmt(q.avg),q.avg==null?'':uni]];
   if(ventanaComp){
     tiles.push(['Mín',fmt(ventanaComp.min),lblMesLargo(ventanaComp.minK),keyFor(ventanaComp.min)]);
     tiles.push(['Q1',fmt(ventanaComp.q1),lblMesLargo(ventanaComp.q1K),keyFor(ventanaComp.q1)]);
@@ -1441,7 +1465,7 @@ function dibujar(r, ventanaComp, q, anios){
     vl.setAttribute('x1',X(best[0])); vl.setAttribute('x2',X(best[0])); vl.style.display='';
     vc.setAttribute('cx',X(best[0])); vc.setAttribute('cy',Y(best[1])); vc.style.display='';
     tip.style.display='block'; tip.style.left=(ev.clientX+12)+'px'; tip.style.top=(ev.clientY-30)+'px';
-    tip.textContent=`${lblMesLargo(best[0])}: ${fmt(best[1])}`;
+    tip.textContent=`${lblMesLargo(best[0])}: ${fmt(best[1])} ${unidadCorta(r.it, DENS.find(d=>d.id===st.den))}`;
   });
   ov.addEventListener('mouseleave',()=>{vl.style.display='none';vc.style.display='none';tip.style.display='none';});
 }
