@@ -1406,12 +1406,14 @@ function abrirModal(key){
   const ventanaComp = st.modo==='mismo' ? statsVentana(r.serie, anios) : null;
   dibujar(r, ventanaComp, q, anios);
   const keyFor = v => (v==null||q.avg==null) ? '' : estado(Math.round((v/q.avg-1)*100)/100).k;
-  const tiles = [['Actual',fmt(q.cur),q.cur==null?'':uni],['Promedio',fmt(q.avg),q.avg==null?'':uni]];
+  // comparando contra el mismo mes, las etiquetas llevan el mes para no confundirlas con la serie completa
+  const deMes = st.modo==='mismo' ? ' '+MES[+M[st.sel].split('-')[1]-1] : '';
+  const tiles = [['Actual',fmt(q.cur),q.cur==null?'':uni],['Promedio'+deMes,fmt(q.avg),q.avg==null?'':uni]];
   if(ventanaComp){
-    tiles.push(['Mín',fmt(ventanaComp.min),lblMesLargo(ventanaComp.minK),keyFor(ventanaComp.min)]);
+    tiles.push([(deMes?'Mín.':'Mín')+deMes,fmt(ventanaComp.min),lblMesLargo(ventanaComp.minK),keyFor(ventanaComp.min)]);
     tiles.push(['Q1',fmt(ventanaComp.q1),lblMesLargo(ventanaComp.q1K),keyFor(ventanaComp.q1)]);
     tiles.push(['Q3',fmt(ventanaComp.q3),lblMesLargo(ventanaComp.q3K),keyFor(ventanaComp.q3)]);
-    tiles.push(['Máx',fmt(ventanaComp.max),lblMesLargo(ventanaComp.maxK),keyFor(ventanaComp.max)]);
+    tiles.push([(deMes?'Máx.':'Máx')+deMes,fmt(ventanaComp.max),lblMesLargo(ventanaComp.maxK),keyFor(ventanaComp.max)]);
   } else {
     tiles.push(['Mín',fmt(q.min),'',keyFor(q.min)]);
     tiles.push(['Máx',fmt(q.max),'',keyFor(q.max)]);
@@ -1437,19 +1439,20 @@ function dibujar(r, ventanaComp, q, anios){
   if(ventanaComp){ lo=Math.min(lo,ventanaComp.min,ventanaComp.q1); hi=Math.max(hi,ventanaComp.max,ventanaComp.q3); }
   const pad=(hi-lo)*0.08||1; lo-=pad; hi+=pad; if(lo<0 && Math.min(...pts.map(p=>p[1]))>=0) lo=0;
   const X=k=>pl+(k-desde)/Math.max(1,hasta-desde)*(W-pl-pr), Y=v=>pt+(1-(v-lo)/(hi-lo))*(H-pt-pb);
+  const mesEt = st.modo==='mismo' ? MES[+M[st.sel].split('-')[1]-1]+' ' : '';
   let g='';
   for(let i=0;i<=4;i++){ const v=lo+(hi-lo)*i/4, y=Y(v); g+=`<line x1="${pl}" x2="${W-pr}" y1="${y}" y2="${y}" stroke="var(--line)"/><text x="${pl-6}" y="${y+4}" text-anchor="end" font-size="11" fill="var(--muted)">${fmt(v)}</text>`; }
   const span=hasta-desde, paso = span>240?60 : span>120?24 : span>48?12 : 6;
   for(let k=desde;k<=hasta;k++){ if((hasta-k)%paso===0){ g+=`<text x="${X(k)}" y="${H-8}" text-anchor="middle" font-size="11" fill="var(--muted)">${lblMes(k)}</text><line x1="${X(k)}" x2="${X(k)}" y1="${H-pb}" y2="${H-pb+4}" stroke="var(--line)"/>`; } }
   const path = pts.map((p,i)=>(i&&p[0]-pts[i-1][0]===1?'L':'M')+X(p[0]).toFixed(1)+' '+Y(p[1]).toFixed(1)).join('');
   g+=`<path d="${path}" fill="none" stroke="var(--accent)" stroke-width="1.6"/>`;
-  if(avg!=null) g+=`<line x1="${pl}" x2="${W-pr}" y1="${Y(avg)}" y2="${Y(avg)}" stroke="#e0503c" stroke-dasharray="5 4"/><text x="${pl+4}" y="${Y(avg)-5}" font-size="11" fill="#e0503c" stroke="var(--surface)" stroke-width="3" paint-order="stroke">promedio ${fmt(avg)}</text>`;
+  if(avg!=null) g+=`<line x1="${pl}" x2="${W-pr}" y1="${Y(avg)}" y2="${Y(avg)}" stroke="#e0503c" stroke-dasharray="5 4"/><text x="${pl+4}" y="${Y(avg)-5}" font-size="11" fill="#e0503c" stroke="var(--surface)" stroke-width="3" paint-order="stroke">promedio ${mesEt}${fmt(avg)}</text>`;
   if(ventanaComp){
     const colQ='#3f6fae', colMM='#8a4fae';
     g+=`<line x1="${pl}" x2="${W-pr}" y1="${Y(ventanaComp.q3)}" y2="${Y(ventanaComp.q3)}" stroke="${colQ}" stroke-dasharray="1.5 3"/><text x="${W-pr-4}" y="${Y(ventanaComp.q3)-5}" text-anchor="end" font-size="11" fill="${colQ}" stroke="var(--surface)" stroke-width="3" paint-order="stroke">Q3 ${fmt(ventanaComp.q3)}</text>`;
     g+=`<line x1="${pl}" x2="${W-pr}" y1="${Y(ventanaComp.q1)}" y2="${Y(ventanaComp.q1)}" stroke="${colQ}" stroke-dasharray="1.5 3"/><text x="${W-pr-4}" y="${Y(ventanaComp.q1)+13}" text-anchor="end" font-size="11" fill="${colQ}" stroke="var(--surface)" stroke-width="3" paint-order="stroke">Q1 ${fmt(ventanaComp.q1)}</text>`;
-    g+=`<line x1="${pl}" x2="${W-pr}" y1="${Y(ventanaComp.max)}" y2="${Y(ventanaComp.max)}" stroke="${colMM}" stroke-dasharray="1.5 3"/><text x="${pl+4}" y="${Y(ventanaComp.max)-5}" font-size="11" fill="${colMM}" stroke="var(--surface)" stroke-width="3" paint-order="stroke">máx ${fmt(ventanaComp.max)}</text>`;
-    g+=`<line x1="${pl}" x2="${W-pr}" y1="${Y(ventanaComp.min)}" y2="${Y(ventanaComp.min)}" stroke="${colMM}" stroke-dasharray="1.5 3"/><text x="${pl+4}" y="${Y(ventanaComp.min)+13}" font-size="11" fill="${colMM}" stroke="var(--surface)" stroke-width="3" paint-order="stroke">mín ${fmt(ventanaComp.min)}</text>`;
+    g+=`<line x1="${pl}" x2="${W-pr}" y1="${Y(ventanaComp.max)}" y2="${Y(ventanaComp.max)}" stroke="${colMM}" stroke-dasharray="1.5 3"/><text x="${pl+4}" y="${Y(ventanaComp.max)-5}" font-size="11" fill="${colMM}" stroke="var(--surface)" stroke-width="3" paint-order="stroke">máx ${mesEt}${fmt(ventanaComp.max)}</text>`;
+    g+=`<line x1="${pl}" x2="${W-pr}" y1="${Y(ventanaComp.min)}" y2="${Y(ventanaComp.min)}" stroke="${colMM}" stroke-dasharray="1.5 3"/><text x="${pl+4}" y="${Y(ventanaComp.min)+13}" font-size="11" fill="${colMM}" stroke="var(--surface)" stroke-width="3" paint-order="stroke">mín ${mesEt}${fmt(ventanaComp.min)}</text>`;
   }
   if(st.modo==='mismo'){ ventana(st.sel,'mismo',anios).forEach(k=>{ if(k>=desde && r.serie[k]!=null) g+=`<circle cx="${X(k)}" cy="${Y(r.serie[k])}" r="3.2" fill="var(--surface)" stroke="#e0503c" stroke-width="1.6"/>`; }); }
   const ult=pts[pts.length-1]; g+=`<circle cx="${X(ult[0])}" cy="${Y(ult[1])}" r="4.5" fill="var(--accent)" stroke="var(--surface)" stroke-width="1.5"/>`;
